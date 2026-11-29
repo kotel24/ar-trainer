@@ -5,7 +5,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Function;
 
-final class CsvStore {
+final class CsvStore implements TrainerStore {
     private static final String SEPARATOR = ";";
     private final Path dataDir;
 
@@ -17,19 +17,22 @@ final class CsvStore {
         return readTable(dataDir.resolve(file)).stream().map(mapper).toList();
     }
 
-    Scenario scenario(String id) throws IOException {
+    @Override
+    public Scenario scenario(String id) throws IOException {
         return load("scenarios.csv", r -> new Scenario(r.get("scenario_id"), r.get("title"),
                 r.get("machine_model"), r.get("time_norm_sec"), r.get("pass_score")))
                 .stream().filter(s -> s.id().equals(id)).reduce((first, last) -> last).orElse(null);
     }
 
-    Attempt attempt(String id) throws IOException {
+    @Override
+    public Attempt attempt(String id) throws IOException {
         return load("attempts.csv", r -> new Attempt(r.get("attempt_id"), r.get("order_no"),
                 r.get("started_at"), number(r, "duration_sec"), r.get("score"), r.get("result")))
                 .stream().filter(a -> a.id().equals(id)).reduce((first, last) -> last).orElse(null);
     }
 
-    Internship internship(String orderNo) throws IOException {
+    @Override
+    public Internship internship(String orderNo) throws IOException {
         return load("internships.csv", r -> new Internship(r.get("order_no"), r.get("order_date"),
                 r.get("trainee_id"), r.get("mentor_id"), r.get("master_id"), r.get("scenario_id"),
                 r.get("machine_no"), number(r, "shifts"), r.get("conclusion"),
@@ -37,13 +40,15 @@ final class CsvStore {
                 .stream().filter(i -> i.orderNo().equals(orderNo)).reduce((first, last) -> last).orElseThrow();
     }
 
-    Worker worker(String id) throws IOException {
+    @Override
+    public Worker worker(String id) throws IOException {
         return load("workers.csv", r -> new Worker(r.get("worker_id"), r.get("full_name"),
                 r.get("profession"))).stream().filter(w -> w.id().equals(id))
                 .reduce((first, last) -> last).orElseThrow();
     }
 
-    ScenarioGraph graph(Scenario scenario) throws IOException {
+    @Override
+    public ScenarioGraph graph(Scenario scenario) throws IOException {
         List<Step> steps = new ArrayList<>();
         Map<String, String> scenariosByStepId = new HashMap<>();
         for (Step step : load("steps.csv", r -> new Step(r.get("step_id"), r.get("scenario_id"),
@@ -69,7 +74,8 @@ final class CsvStore {
         return new ScenarioGraph(steps, dependencies);
     }
 
-    List<AttemptAction> actions(String id) throws IOException {
+    @Override
+    public List<AttemptAction> actions(String id) throws IOException {
         List<AttemptAction> actions = load("actions.csv", r -> new AttemptAction(r.get("attempt_id"),
                 r.get("seq_no"), r.get("step_id"), number(r, "time_sec"))).stream()
                 .filter(a -> a.attemptId().equals(id)).toList();
@@ -80,7 +86,8 @@ final class CsvStore {
         return ordered;
     }
 
-    Map<String, ErrorKind> errorKinds() throws IOException {
+    @Override
+    public Map<String, ErrorKind> errorKinds() throws IOException {
         Map<String, ErrorKind> kinds = new HashMap<>();
         for (ErrorKind kind : load("error_kinds.csv", r -> new ErrorKind(r.get("kind_code"),
                 r.get("title"), r.get("penalty"), "1".equals(r.get("stops_attempt"))))) {
@@ -128,8 +135,8 @@ final class CsvStore {
         Files.writeString(file, text.toString(), StandardCharsets.UTF_8);
     }
 
-    void save(Attempt attempt, Evaluation evaluation,
-                            List<AttemptError> errors) throws IOException {
+    @Override
+    public void save(Attempt attempt, Evaluation evaluation, List<AttemptError> errors) throws IOException {
         String attemptId = attempt.id();
         Path attemptsFile = dataDir.resolve("attempts.csv");
         List<Map<String, String>> attempts = readTable(attemptsFile);
@@ -159,4 +166,13 @@ final class CsvStore {
         writeTable(errorsFile, readColumns(errorsFile), allErrors);
     }
 
+    @Override
+    public String errorKindsSource() {
+        return "error_kinds.csv";
+    }
+
+    @Override
+    public String protocolDestination() {
+        return "attempts.csv и errors.csv";
+    }
 }

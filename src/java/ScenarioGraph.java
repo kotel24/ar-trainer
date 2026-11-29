@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.*;
 
 final class ScenarioGraph {
@@ -37,6 +38,13 @@ final class ScenarioGraph {
             }
         }
         return critical;
+    }
+
+    List<Step> checkedOrder() throws IOException {
+        if (steps.isEmpty()) {
+            throw new IOException("В сценарии нет шагов");
+        }
+        return demoOrder().orElseThrow(() -> new IOException("В сценарии есть циклическая зависимость шагов"));
     }
 
     Optional<List<Step>> demoOrder() {
